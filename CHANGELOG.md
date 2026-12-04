@@ -5,6 +5,11 @@ All notable changes to this project are recorded here.
 Format per entry: `<type>: <commit message> (@who) <hash>`
 Entries are grouped by version, newest first.
 
+## 0.2.8
+
+- feat: Add mobile article swiping and auto-hide the reader top bar (@isomoes) be246a4
+- feat: Improve mobile article navigation and touch controls (@isomoes) fa33809
+
 ## 0.2.7
 
 - feat(auth): add remember me option for persistent browser sign-in (@isomoes) 8e91412
