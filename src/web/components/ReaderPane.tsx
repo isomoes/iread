@@ -50,6 +50,8 @@ interface ReaderPaneProps {
   /** Mobile back nav (not rendered on desktop). Optional. */
   onBack?: () => void;
   contentHtml?: string;
+  onSwipeArticle?: (direction: 'previous' | 'next') => void;
+  onReaderScroll?: (scroller: HTMLElement) => void;
 }
 
 export function ReaderPane({
@@ -60,6 +62,8 @@ export function ReaderPane({
   state,
   scrollRef,
   contentHtml,
+  onSwipeArticle,
+  onReaderScroll,
 }: ReaderPaneProps) {
   const reduce = useReducedMotion();
 
@@ -75,6 +79,66 @@ export function ReaderPane({
 
   const railScaleX = useMotionValue(0);
   const railOpacity = useMotionValue(0);
+
+  const swipeAction = useRef(onSwipeArticle);
+  swipeAction.current = onSwipeArticle;
+  const swipeEnabled = !!onSwipeArticle;
+  useEffect(() => {
+    const el = scrollerRef.current;
+    if (!el || !swipeEnabled) return;
+    let start: Touch | undefined;
+    let horizontal = false;
+
+    function reset() {
+      start = undefined;
+      horizontal = false;
+    }
+    function begin(event: TouchEvent) {
+      reset();
+      const touch = event.touches[0];
+      if (event.touches.length !== 1 || !touch || (window.visualViewport?.scale ?? 1) > 1) return;
+      // Leave system back/forward edge gestures entirely to the browser.
+      if (touch.clientX < 40 || window.innerWidth - touch.clientX < 40) return;
+      const target = event.target;
+      if (!(target instanceof Element) || target.closest('a, button, input, pre, table, video, audio')) return;
+      if (window.getSelection()?.type === 'Range') return;
+      start = touch;
+    }
+    function move(event: TouchEvent) {
+      if (!start) return;
+      const touch = event.touches[0];
+      if (event.touches.length !== 1 || touch?.identifier !== start.identifier || !event.cancelable) return reset();
+      const dx = Math.abs(touch.clientX - start.clientX);
+      const dy = Math.abs(touch.clientY - start.clientY);
+      if (!horizontal) {
+        if (Math.max(dx, dy) < 10) return;
+        if (dx < dy * 2 || window.getSelection()?.type === 'Range') return reset();
+        horizontal = true;
+      }
+      event.preventDefault();
+    }
+    function finish(event: TouchEvent) {
+      const touch = event.changedTouches[0];
+      if (horizontal && start && touch?.identifier === start.identifier && !event.touches.length) {
+        const dx = touch.clientX - start.clientX;
+        const dy = touch.clientY - start.clientY;
+        if (Math.abs(dx) >= 60 && Math.abs(dx) >= Math.abs(dy) * 2) {
+          swipeAction.current?.(dx < 0 ? 'next' : 'previous');
+        }
+      }
+      reset();
+    }
+    el.addEventListener('touchstart', begin, { passive: true });
+    el.addEventListener('touchmove', move, { passive: false });
+    el.addEventListener('touchend', finish);
+    el.addEventListener('touchcancel', reset);
+    return () => {
+      el.removeEventListener('touchstart', begin);
+      el.removeEventListener('touchmove', move);
+      el.removeEventListener('touchend', finish);
+      el.removeEventListener('touchcancel', reset);
+    };
+  }, [swipeEnabled]);
 
   useEffect(() => {
     const el = scrollerRef.current;
@@ -164,6 +228,7 @@ export function ReaderPane({
   return (
     <section
       ref={setScroller}
+      onScroll={onReaderScroll && ((event) => onReaderScroll(event.currentTarget))}
       aria-label="Reader"
       aria-busy={state.status === 'loading' ? true : undefined}
       tabIndex={-1}

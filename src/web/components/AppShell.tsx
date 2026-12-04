@@ -3,7 +3,7 @@
 // single-column activePane routing with transform-X pane slides.
 // Renders Sidebar / ArticleList / ReaderPane (built by the presentation agent).
 
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { ArrowLeft } from '@phosphor-icons/react/dist/csr/ArrowLeft';
 import { Sidebar } from './Sidebar';
@@ -71,6 +71,30 @@ export function AppShell({
   readerProps,
 }: AppShellProps) {
   const reduceMotion = useReducedMotion();
+  const autoHideTopbar = isMobile && activePane === 'reader';
+  const [topbarHidden, setTopbarHidden] = useState(false);
+  const scrollAnchor = useRef(0);
+  useEffect(() => {
+    setTopbarHidden(false);
+    scrollAnchor.current = 0;
+  }, [autoHideTopbar, readerProps.item?.id]);
+
+  function onReaderScroll(el: HTMLElement) {
+    const max = el.scrollHeight - el.clientHeight;
+    const top = Math.max(0, Math.min(max, el.scrollTop));
+    // Clamp the anchor too: collapsing the header enlarges the viewport and
+    // can lower scrollTop at the bottom without the user scrolling back up.
+    const anchor = Math.min(max, scrollAnchor.current);
+    if (topbarHidden) {
+      scrollAnchor.current = Math.max(anchor, top);
+      if (top > 0 && scrollAnchor.current - top < 16) return;
+    } else {
+      scrollAnchor.current = Math.min(anchor, top);
+      if (top < 48 || top - scrollAnchor.current < 32 || max < 80) return;
+    }
+    scrollAnchor.current = top;
+    setTopbarHidden(!topbarHidden);
+  }
 
   const sidebar = (
     <aside
@@ -100,7 +124,8 @@ export function AppShell({
       className="flex h-full min-h-0 flex-col overflow-hidden bg-bg"
       style={{ gridArea: 'reader' }}
     >
-      <ReaderPane key={isMobile ? readerProps.item?.id : undefined} {...readerProps} />
+      <ReaderPane key={isMobile ? readerProps.item?.id : undefined} {...readerProps}
+        onReaderScroll={autoHideTopbar ? onReaderScroll : undefined} />
       {readerNavigation}
     </section>
   );
@@ -117,8 +142,13 @@ export function AppShell({
 
       <header
         role="banner"
-        className="flex items-center gap-2 border-b border-border bg-surface-elevated px-3"
-        style={{ gridArea: 'topbar', minHeight: '48px' }}
+        onFocusCapture={() => setTopbarHidden(false)}
+        className={`flex items-center gap-2 border-border bg-surface-elevated px-3 ${
+          autoHideTopbar && topbarHidden
+            ? 'h-0 overflow-hidden focus-within:h-auto focus-within:min-h-12'
+            : 'min-h-12 border-b'
+        }`}
+        style={{ gridArea: 'topbar' }}
       >
         {isMobile && activePane !== 'sidebar' ? (
           <button

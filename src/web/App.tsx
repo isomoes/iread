@@ -645,6 +645,8 @@ export function App() {
 
   const feeds = feedsQuery.data?.feeds ?? [];
   const totals = feedsQuery.data?.totals ?? { all: 0, unread: 0, starred: 0 };
+  const previousArticle = readerItems[readerIndex - 1];
+  const nextArticle = readerIndex >= 0 ? readerItems[readerIndex + 1] : undefined;
 
   return (
     <>
@@ -655,9 +657,9 @@ export function App() {
         onBack={onBack}
         backLabel={backLabel}
         readerNavigation={mobileReading && (
-          <nav aria-label="Article navigation" className="flex shrink-0 justify-between border-t border-border bg-surface px-3">
+          <nav aria-label="Article navigation" className="sr-only focus-within:not-sr-only focus-within:flex focus-within:shrink-0 focus-within:justify-between">
             {(['Previous', 'Next'] as const).map((label) => {
-              const target = readerIndex < 0 ? undefined : readerItems[readerIndex + (label === 'Next' ? 1 : -1)];
+              const target = label === 'Next' ? nextArticle : previousArticle;
               return (
                 <button key={label} type="button" disabled={!target}
                   className="min-h-11 rounded-md px-3 text-sm text-text-primary disabled:text-text-muted disabled:opacity-50"
@@ -699,6 +701,10 @@ export function App() {
         }}
         readerProps={{
           item: itemQuery.data?.item,
+          onSwipeArticle: mobileReading ? (direction) => {
+            const target = direction === 'next' ? nextArticle : previousArticle;
+            if (target) openReader(target.id);
+          } : undefined,
           onToggleRead: () => {
             if (readerId != null) onToggleRead(readerId);
           },
