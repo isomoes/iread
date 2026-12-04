@@ -96,6 +96,9 @@ export function useKeyboardNav(config: KeyboardNavConfig): void {
       }
 
       if (!shouldHandle(e)) return;
+      // Let focused buttons, including the reader's Previous/Next controls,
+      // receive their native Enter activation.
+      if (e.key === 'Enter' && (e.target as HTMLElement | null)?.closest('button')) return;
 
       // While disabled (e.g. the help overlay is open) only the help toggle is honored,
       // so `?` can still close it; every other binding goes inert.

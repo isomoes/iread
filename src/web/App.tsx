@@ -58,6 +58,10 @@ export function App() {
   const { theme, resolved, setTheme, cycleTheme } = useTheme();
   const reduceMotion = useReducedMotion();
   const isMobile = useIsMobile();
+  const [activePane, setActivePane] = useState<ActivePane>('list');
+  const [openedArticle, setOpenedArticle] = useState<ItemSummary | null>(null);
+  const mobileReading = isMobile && activePane === 'reader';
+  const readerId = mobileReading ? openedArticle?.id ?? selectedItemId : selectedItemId;
 
   const debouncedQ = useDebouncedSearch();
   // Mirror the debounced query into the items module so optimistic onMutate can
@@ -71,9 +75,28 @@ export function App() {
   /* ---- Data ---- */
   const feedsQuery = useFeeds();
   const itemsQuery = useItemsList(activeView, debouncedQ);
-  const itemQuery = useItem(selectedItemId);
+  const itemQuery = useItem(!isMobile || mobileReading ? readerId : null);
 
   const items = useMemo(() => itemsQuery.data?.items ?? [], [itemsQuery.data]);
+  useEffect(() => {
+    if (!mobileReading) setOpenedArticle(null);
+    else if (!openedArticle) {
+      // The reader can also become single-pane when a desktop window narrows.
+      setOpenedArticle(items.find(it => it.id === selectedItemId) ?? null);
+    }
+  }, [mobileReading, openedArticle, items, selectedItemId]);
+  const readerItems = useMemo(() => {
+    if (!mobileReading || !openedArticle || items.some(it => it.id === openedArticle.id)) {
+      return items;
+    }
+    // A refresh may remove the current row from Unread or Starred. Keep its
+    // place among the remaining results using the list API's date/id ordering.
+    const current = itemQuery.data?.item ?? openedArticle;
+    const index = items.findIndex(it => it.publishedAt < current.publishedAt ||
+      (it.publishedAt === current.publishedAt && it.id < current.id));
+    return index < 0 ? [...items, current] : [...items.slice(0, index), current, ...items.slice(index)];
+  }, [items, openedArticle, mobileReading, itemQuery.data]);
+  const readerIndex = mobileReading ? readerItems.findIndex(it => it.id === readerId) : -1;
 
   const reader = useMemo<{ html: string; hrefs: string[] }>(() => {
     const item = itemQuery.data?.item;
@@ -154,7 +177,6 @@ export function App() {
   }, []);
 
   /* ---- Mobile pane routing ---- */
-  const [activePane, setActivePane] = useState<ActivePane>('list');
   const goToPane = useCallback((pane: ActivePane) => setActivePane(pane), []);
   const onBack = useCallback(() => {
     setActivePane((p) => (p === 'reader' ? 'list' : 'sidebar'));
@@ -230,11 +252,12 @@ export function App() {
       uiStore.setSelectedItemId(id);
       if (pendingReadRef.current?.id === id) pendingReadRef.current = null;
       else flushPendingRead();
-      const item = items.find((it) => it.id === id);
+      const item = readerItems.find((it) => it.id === id);
+      if (isMobile && item) setOpenedArticle(item);
       autoMarkRead(item); // idempotent; skips if already read
       goToPane('reader');
     },
-    [items, autoMarkRead, flushPendingRead, goToPane],
+    [readerItems, isMobile, autoMarkRead, flushPendingRead, goToPane],
   );
 
   /* ---- Ordered sidebar targets for J/K cycling ---- */
@@ -263,22 +286,22 @@ export function App() {
   const onToggleRead = useCallback(
     (id: number) => {
       if (pendingReadRef.current?.id === id) pendingReadRef.current = null;
-      const item = items.find((it) => it.id === id);
+      const item = readerItems.find((it) => it.id === id);
       const next = !(item?.isRead ?? false);
       toggleRead.mutate({ id, isRead: next });
       announce(next ? 'Marked read' : 'Marked unread');
     },
-    [items, toggleRead, announce],
+    [readerItems, toggleRead, announce],
   );
 
   const onToggleStar = useCallback(
     (id: number) => {
-      const item = items.find((it) => it.id === id);
+      const item = readerItems.find((it) => it.id === id);
       const next = !(item?.isStarred ?? false);
       toggleStar.mutate({ id, isStarred: next });
       announce(next ? 'Starred' : 'Unstarred');
     },
-    [items, toggleStar, announce],
+    [readerItems, toggleStar, announce],
   );
 
   const onMarkAllRead = useCallback(() => {
@@ -369,7 +392,8 @@ export function App() {
   /* ---- Search / theme / help / escape ---- */
   const onSearchChange = useCallback((value: string) => {
     uiStore.setSearchText(value);
-  }, []);
+    if (isMobile) goToPane('list');
+  }, [isMobile, goToPane]);
 
   const onClearSearch = useCallback(() => {
     uiStore.clearSearch();
@@ -485,11 +509,16 @@ export function App() {
       const idx = PANE_ORDER.indexOf(current);
       const next = PANE_ORDER[Math.max(0, Math.min(PANE_ORDER.length - 1, idx + delta))]!;
       if (next === current) return;
-      goToPane(next); // keeps the < 768px single-pane router in sync; inert on desktop
+      if (isMobile && next === 'reader') {
+        if (selectedItemId == null) return;
+        openReader(selectedItemId);
+      } else {
+        goToPane(next);
+      }
       // One frame so the mobile router can mount the target pane before focusing.
       requestAnimationFrame(() => focusPane(next));
     },
-    [detectPane, goToPane, focusPane],
+    [detectPane, goToPane, focusPane, isMobile, selectedItemId, openReader],
   );
 
   const onEscape = useCallback(() => {
@@ -517,9 +546,9 @@ export function App() {
 
   /* ---- Keyboard nav ---- */
   useKeyboardNav({
-    items,
-    selectedItemId,
-    onSelectItem: selectItemFromNav,
+    items: readerItems,
+    selectedItemId: mobileReading ? readerId : selectedItemId,
+    onSelectItem: mobileReading ? openReader : selectItemFromNav,
     onOpenReader: openReader,
     sidebarTargets,
     currentSidebarIndex,
@@ -565,7 +594,7 @@ export function App() {
   }, [itemsQuery, items, debouncedQ, selection]);
 
   const readerState = useMemo<PaneState>(() => {
-    if (selectedItemId == null) return { status: 'empty', emptyKind: 'no-feed' };
+    if (readerId == null) return { status: 'empty', emptyKind: 'no-feed' };
     if (itemQuery.isLoading) return { status: 'loading' };
     if (itemQuery.isError) {
       return {
@@ -575,7 +604,7 @@ export function App() {
       };
     }
     return { status: 'ready' };
-  }, [selectedItemId, itemQuery]);
+  }, [readerId, itemQuery]);
 
   const sidebarState = useMemo<PaneState>(() => {
     if (feedsQuery.isLoading) return { status: 'loading' };
@@ -621,9 +650,25 @@ export function App() {
     <>
       <AppShell
         theme={resolved}
+        isMobile={isMobile}
         activePane={activePane}
         onBack={onBack}
         backLabel={backLabel}
+        readerNavigation={mobileReading && (
+          <nav aria-label="Article navigation" className="flex shrink-0 justify-between border-t border-border bg-surface px-3">
+            {(['Previous', 'Next'] as const).map((label) => {
+              const target = readerIndex < 0 ? undefined : readerItems[readerIndex + (label === 'Next' ? 1 : -1)];
+              return (
+                <button key={label} type="button" disabled={!target}
+                  className="min-h-11 rounded-md px-3 text-sm text-text-primary disabled:text-text-muted disabled:opacity-50"
+                  onClick={() => target && openReader(target.id)}
+                >
+                  {label} article
+                </button>
+              );
+            })}
+          </nav>
+        )}
         topbar={topbar}
         sidebarProps={{
           feeds,
@@ -655,10 +700,10 @@ export function App() {
         readerProps={{
           item: itemQuery.data?.item,
           onToggleRead: () => {
-            if (selectedItemId != null) onToggleRead(selectedItemId);
+            if (readerId != null) onToggleRead(readerId);
           },
           onToggleStar: () => {
-            if (selectedItemId != null) onToggleStar(selectedItemId);
+            if (readerId != null) onToggleStar(readerId);
           },
           onOpenOriginal: () => {
             const item = itemQuery.data?.item;

@@ -16,12 +16,14 @@ export type ActivePane = 'sidebar' | 'list' | 'reader';
 export interface AppShellProps {
   /** Resolved light/dark, mirrored onto the shell for any pane-local theming. */
   theme: 'light' | 'dark';
+  isMobile: boolean;
   /** Which pane is visible on < 768px viewports. */
   activePane: ActivePane;
   /** Move the mobile back-nav one level up (reader -> list -> sidebar). */
   onBack: () => void;
   /** Breadcrumb label shown beside the mobile back button. */
   backLabel: string;
+  readerNavigation: ReactNode;
 
   /** Topbar content (search box, theme toggle, refresh-all, help, etc.). */
   topbar: ReactNode;
@@ -58,15 +60,16 @@ export function useIsMobile(): boolean {
 }
 
 export function AppShell({
+  isMobile,
   activePane,
   onBack,
   backLabel,
+  readerNavigation,
   topbar,
   sidebarProps,
   listProps,
   readerProps,
 }: AppShellProps) {
-  const isMobile = useIsMobile();
   const reduceMotion = useReducedMotion();
 
   const sidebar = (
@@ -94,10 +97,11 @@ export function AppShell({
   const reader = (
     <section
       aria-label="Reader"
-      className="flex min-h-0 flex-col overflow-y-auto bg-bg"
+      className="flex h-full min-h-0 flex-col overflow-hidden bg-bg"
       style={{ gridArea: 'reader' }}
     >
-      <ReaderPane {...readerProps} />
+      <ReaderPane key={isMobile ? readerProps.item?.id : undefined} {...readerProps} />
+      {readerNavigation}
     </section>
   );
 
@@ -120,8 +124,8 @@ export function AppShell({
           <button
             type="button"
             onClick={onBack}
-            aria-label="Back"
-            className="flex items-center gap-1 rounded-md px-2 py-1 text-text-secondary hover:bg-surface"
+            aria-label={`Back to ${backLabel.toLowerCase()}`}
+            className="flex min-h-11 shrink-0 items-center gap-1 rounded-md px-2 py-1 text-text-secondary hover:bg-surface"
           >
             <ArrowLeft weight="regular" aria-hidden />
             <span className="num text-xs">{backLabel}</span>
@@ -132,7 +136,7 @@ export function AppShell({
             <span className="num text-[10px] text-text-muted">v{__APP_VERSION__}</span>
           </div>
         )}
-        <div className="flex flex-1 items-center justify-end gap-2">{topbar}</div>
+        <div className="flex min-w-0 flex-1 items-center justify-end gap-2">{topbar}</div>
       </header>
 
       {isMobile ? (

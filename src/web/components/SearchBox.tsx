@@ -13,7 +13,7 @@ interface SearchBoxProps {
 export const SearchBox = forwardRef<HTMLInputElement, SearchBoxProps>(
   function SearchBox({ value, onChange, onClear }, ref) {
     return (
-      <div role="search" className="relative flex items-center">
+      <div role="search" className="relative flex min-w-0 items-center">
         <MagnifyingGlass
           size={16}
           weight="regular"
@@ -32,7 +32,7 @@ export const SearchBox = forwardRef<HTMLInputElement, SearchBoxProps>(
           }}
           placeholder="Search articles"
           aria-label="Search articles in the current view"
-          className="w-full rounded-sm border border-border bg-surface py-1.5 pl-8 pr-8 text-sm text-text-primary placeholder:text-text-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-1"
+          className="w-full min-w-0 rounded-sm border border-border bg-surface py-1.5 pl-8 pr-8 text-base text-text-primary placeholder:text-text-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-1 md:text-sm"
         />
         {value ? (
           <button

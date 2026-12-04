@@ -149,7 +149,7 @@ export function useToggleRead() {
 
       const prevItems = qc.getQueriesData<ListItemsResponse>({ queryKey: ['items'] });
       const prevFeeds = qc.getQueryData<ListFeedsResponse>(feedsKey);
-      const feedId = findFeedId(id, prevItems);
+      const feedId = findFeedId(id, prevItems) ?? qc.getQueryData<GetItemResponse>(['item', id])?.item.feedId;
 
       patchItemReadInCaches(qc, id, isRead);
       patchFeedUnread(qc, feedId, isRead ? -1 : 1);

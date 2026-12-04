@@ -81,10 +81,10 @@ export const ArticleRow = forwardRef<HTMLDivElement, ArticleRowProps>(
             e.stopPropagation();
             onToggleStar();
           }}
-          className={`shrink-0 rounded-xs p-1 transition-opacity ${
+          className={`shrink-0 self-center rounded-xs p-1 transition-opacity pointer-coarse:min-h-11 pointer-coarse:min-w-11 pointer-coarse:justify-items-center ${
             item.isStarred
               ? 'text-accent opacity-100'
-              : 'text-text-muted opacity-0 focus-visible:opacity-100 group-hover:opacity-100'
+              : 'text-text-muted opacity-0 pointer-coarse:opacity-100 focus-visible:opacity-100 group-hover:opacity-100'
           }`}
         >
           <Star size={16} weight="regular" />
