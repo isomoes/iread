@@ -293,6 +293,17 @@
       "topbar"
       "active-pane";
   }
+
+  .reader-pane { overflow-wrap: anywhere; }
+  .reader-prose pre { white-space: pre-wrap; }
+
+  .reader-pane[data-swipe-navigation] {
+    overflow-x: hidden;
+    touch-action: pan-y pinch-zoom;
+  }
+  .reader-pane[data-swipe-navigation] .reader-prose :is(pre, table) {
+    overflow-x: clip;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

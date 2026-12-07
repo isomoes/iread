@@ -86,6 +86,8 @@ export function ReaderPane({
   useEffect(() => {
     const el = scrollerRef.current;
     if (!el || !swipeEnabled) return;
+    const viewport = window.visualViewport;
+    const isZoomed = () => (viewport?.scale ?? 1) > 1;
     let start: Touch | undefined;
     let horizontal = false;
 
@@ -93,33 +95,37 @@ export function ReaderPane({
       start = undefined;
       horizontal = false;
     }
+    const syncZoom = () => {
+      const zoomed = isZoomed();
+      el.toggleAttribute('data-swipe-navigation', !zoomed);
+      if (zoomed) reset();
+      else el.scrollLeft = 0;
+    };
     function begin(event: TouchEvent) {
       reset();
       const touch = event.touches[0];
-      if (event.touches.length !== 1 || !touch || (window.visualViewport?.scale ?? 1) > 1) return;
+      if (event.touches.length !== 1 || !touch || isZoomed()) return;
       // Leave system back/forward edge gestures entirely to the browser.
       if (touch.clientX < 40 || window.innerWidth - touch.clientX < 40) return;
       const target = event.target;
-      if (!(target instanceof Element) || target.closest('a, button, input, pre, table, video, audio')) return;
+      if (!(target instanceof Element) || target.closest('a, button, input, video, audio')) return;
       if (window.getSelection()?.type === 'Range') return;
       start = touch;
     }
     function move(event: TouchEvent) {
       if (!start) return;
       const touch = event.touches[0];
-      if (event.touches.length !== 1 || touch?.identifier !== start.identifier || !event.cancelable) return reset();
+      if (event.touches.length !== 1 || touch?.identifier !== start.identifier) return reset();
+      if (horizontal) return;
       const dx = Math.abs(touch.clientX - start.clientX);
       const dy = Math.abs(touch.clientY - start.clientY);
-      if (!horizontal) {
-        if (Math.max(dx, dy) < 10) return;
-        if (dx < dy * 2 || window.getSelection()?.type === 'Range') return reset();
-        horizontal = true;
-      }
-      event.preventDefault();
+      if (Math.max(dx, dy) < 10) return;
+      if (dx < dy * 2 || window.getSelection()?.type === 'Range') return reset();
+      horizontal = true;
     }
     function finish(event: TouchEvent) {
       const touch = event.changedTouches[0];
-      if (horizontal && start && touch?.identifier === start.identifier && !event.touches.length) {
+      if (horizontal && start && touch?.identifier === start.identifier && !event.touches.length && !isZoomed()) {
         const dx = touch.clientX - start.clientX;
         const dy = touch.clientY - start.clientY;
         if (Math.abs(dx) >= 60 && Math.abs(dx) >= Math.abs(dy) * 2) {
@@ -128,11 +134,15 @@ export function ReaderPane({
       }
       reset();
     }
+    syncZoom();
+    viewport?.addEventListener('resize', syncZoom);
     el.addEventListener('touchstart', begin, { passive: true });
-    el.addEventListener('touchmove', move, { passive: false });
+    el.addEventListener('touchmove', move, { passive: true });
     el.addEventListener('touchend', finish);
     el.addEventListener('touchcancel', reset);
     return () => {
+      viewport?.removeEventListener('resize', syncZoom);
+      el.removeAttribute('data-swipe-navigation');
       el.removeEventListener('touchstart', begin);
       el.removeEventListener('touchmove', move);
       el.removeEventListener('touchend', finish);
@@ -232,7 +242,7 @@ export function ReaderPane({
       aria-label="Reader"
       aria-busy={state.status === 'loading' ? true : undefined}
       tabIndex={-1}
-      className="h-full overflow-y-auto bg-bg outline-none"
+      className="reader-pane h-full overflow-y-auto bg-bg outline-none"
     >
       {hasArticle ? (
         <div aria-hidden className="pointer-events-none sticky top-0 z-20 h-0">

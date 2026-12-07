@@ -304,6 +304,8 @@ Sidebar (`grid-area: sidebar`), ArticleList (`list`), ReaderPane (`reader`). Eac
 
 One pane at a time, driven by `activePane`. Selecting a feed slides in the article list; selecting an article slides in the reader. A back button (Phosphor `ArrowLeft`, mono breadcrumb label) returns one level. Slides use transform-X only. Two panes never show side by side below 768px.
 
+At normal zoom, the reader scrolls vertically and wraps long text and code to the screen. Swipe left for the next article or right for the previous one. After pinching to zoom in, horizontal drags pan the article, including wide tables. Swipe navigation resumes at normal zoom.
+
 ---
 
 ## 6. Pane States (real copy, zero em-dashes)
