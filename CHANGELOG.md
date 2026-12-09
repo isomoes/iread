@@ -5,6 +5,10 @@ All notable changes to this project are recorded here.
 Format per entry: `<type>: <commit message> (@who) <hash>`
 Entries are grouped by version, newest first.
 
+## 0.2.9
+
+- fix(web): prevent horizontal panning in the mobile reader until zoomed (@isomoes) 70084ef
+
 ## 0.2.8
 
 - feat: Add mobile article swiping and auto-hide the reader top bar (@isomoes) be246a4
