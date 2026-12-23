@@ -5,6 +5,11 @@ All notable changes to this project are recorded here.
 Format per entry: `<type>: <commit message> (@who) <hash>`
 Entries are grouped by version, newest first.
 
+## 0.2.10
+
+- fix(web): allow shorter article swipes across the full mobile reader width (@isomoes) a265f9f
+- fix(web): reset reader scroll position when switching articles (@isomoes) fffab1f
+
 ## 0.2.9
 
 - fix(web): prevent horizontal panning in the mobile reader until zoomed (@isomoes) 70084ef
