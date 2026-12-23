@@ -12,6 +12,7 @@ import { ReaderSkeleton } from './ReaderSkeleton';
 import { EmptyState } from './EmptyState';
 import { ErrorState } from './ErrorState';
 import { Toolbar } from './Toolbar';
+import { articleSwipe } from '../lib/articleSwipe';
 import type { PaneState } from './paneState';
 import type { Item } from '../../shared/types';
 import type { Ref, MutableRefObject } from 'react';
@@ -89,11 +90,10 @@ export function ReaderPane({
     const viewport = window.visualViewport;
     const isZoomed = () => (viewport?.scale ?? 1) > 1;
     let start: Touch | undefined;
-    let horizontal = false;
+    let startTime = 0;
 
     function reset() {
       start = undefined;
-      horizontal = false;
     }
     const syncZoom = () => {
       const zoomed = isZoomed();
@@ -105,32 +105,34 @@ export function ReaderPane({
       reset();
       const touch = event.touches[0];
       if (event.touches.length !== 1 || !touch || isZoomed()) return;
-      // Leave system back/forward edge gestures entirely to the browser.
-      if (touch.clientX < 40 || window.innerWidth - touch.clientX < 40) return;
       const target = event.target;
       if (!(target instanceof Element) || target.closest('a, button, input, video, audio')) return;
       if (window.getSelection()?.type === 'Range') return;
       start = touch;
+      startTime = event.timeStamp;
     }
     function move(event: TouchEvent) {
       if (!start) return;
       const touch = event.touches[0];
       if (event.touches.length !== 1 || touch?.identifier !== start.identifier) return reset();
-      if (horizontal) return;
       const dx = Math.abs(touch.clientX - start.clientX);
       const dy = Math.abs(touch.clientY - start.clientY);
-      if (Math.max(dx, dy) < 10) return;
-      if (dx < dy * 2 || window.getSelection()?.type === 'Range') return reset();
-      horizontal = true;
+      // Reject vertical scrolling early, but let a diagonal start straighten out.
+      if (dy >= 10 && dy > dx) reset();
     }
     function finish(event: TouchEvent) {
       const touch = event.changedTouches[0];
-      if (horizontal && start && touch?.identifier === start.identifier && !event.touches.length && !isZoomed()) {
-        const dx = touch.clientX - start.clientX;
-        const dy = touch.clientY - start.clientY;
-        if (Math.abs(dx) >= 60 && Math.abs(dx) >= Math.abs(dy) * 2) {
-          swipeAction.current?.(dx < 0 ? 'next' : 'previous');
-        }
+      if (
+        start && touch?.identifier === start.identifier && !event.touches.length &&
+        !isZoomed() && window.getSelection()?.type !== 'Range'
+      ) {
+        const direction = articleSwipe(
+          touch.clientX - start.clientX,
+          touch.clientY - start.clientY,
+          event.timeStamp - startTime,
+          window.innerWidth,
+        );
+        if (direction) swipeAction.current?.(direction);
       }
       reset();
     }
