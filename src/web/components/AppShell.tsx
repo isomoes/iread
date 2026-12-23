@@ -124,8 +124,11 @@ export function AppShell({
       className="flex h-full min-h-0 flex-col overflow-hidden bg-bg"
       style={{ gridArea: 'reader' }}
     >
-      <ReaderPane key={isMobile ? readerProps.item?.id : undefined} {...readerProps}
-        onReaderScroll={autoHideTopbar ? onReaderScroll : undefined} />
+      <ReaderPane
+        key={readerProps.item?.id}
+        {...readerProps}
+        onReaderScroll={autoHideTopbar ? onReaderScroll : undefined}
+      />
       {readerNavigation}
     </section>
   );

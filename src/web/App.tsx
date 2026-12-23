@@ -465,7 +465,8 @@ export function App() {
 
       const tick = () => {
         const node = readerRef.current;
-        if (!node) {
+        // A glide belongs to the article where the key was pressed.
+        if (node !== el) {
           s.raf = 0;
           return;
         }
